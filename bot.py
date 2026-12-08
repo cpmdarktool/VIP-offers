@@ -22,7 +22,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-RENDER_URL = "https://portals-1.onrender.com"
+RENDER_URL = "https://vip-offers.onrender.com"
 MAIN_ADMIN_ID = 8438026734
 
 # ===== ДВЕ НЕЗАВИСИМЫЕ БАЗЫ =====
