@@ -1,5 +1,5 @@
 # VIP-offers
-# Portals NFT Bot
+
 
 Telegram-бот для создания офферов на NFT-подарки: через бизнес-чат (`/price`) и через Inline-режим (`@bot r ...`).
 
