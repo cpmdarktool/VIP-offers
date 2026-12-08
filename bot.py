@@ -23,7 +23,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 RENDER_URL = "https://vip-offers.onrender.com"
-MAIN_ADMIN_ID = 8438026734
+MAIN_ADMIN_ID = 8438026734 , 8850701296
 
 # ===== ДВЕ НЕЗАВИСИМЫЕ БАЗЫ =====
 DB_PATH = "users.db"          # ТОЛЬКО пользователи бота
