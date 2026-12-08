@@ -22,8 +22,8 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-RENDER_URL = "https://vip-offers.onrender.com"
-MAIN_ADMIN_ID = 8438026734 , 8850701296
+RENDER_URL = "https://portals-1.onrender.com"
+MAIN_ADMIN_ID = 8438026734
 
 # ===== ДВЕ НЕЗАВИСИМЫЕ БАЗЫ =====
 DB_PATH = "users.db"          # ТОЛЬКО пользователи бота
@@ -1868,27 +1868,56 @@ async def price_wrong_chat(message):
 
 # ================= ACCEPT / DECLINE =================
 @dp.callback_query(F.data.startswith("accept:"))
-async def accept_offer(callback):
-    await callback.answer()
+async def accept_offer(callback: types.CallbackQuery):
+    # 1. Обязательно отвечаем на колбэк, чтобы кнопка не "висела" (убирает часики)
+    await callback.answer() 
+    
     try:
+        # 2. Парсим данные из кнопки (цена и язык)
         parts = callback.data.split(":")
-        price_str, lang = parts[1], parts[2]
+        price_str = parts[1]
+        lang = parts[2]
+        
+        # Берем тексты для нужного языка
         t = TEXTS[lang]
+        
+        # 3. Ссылка на передачу подарка (официальный формат)
         gift_link = "tg://send_gift?to=portalNftReplayer"
-        new_text = t["accepted"].format(transfer_bot="@portals_nftbot", price=price_str)
-        kb = InlineKeyboardMarkup(inline_keyboard=[[
+        
+        # 4. Формируем НОВЫЙ текст инструкции
+        new_text = t["accepted"].format(
+            transfer_bot="@portals_nftbot", 
+            price=price_str
+        )
+        
+        # 5. Создаем НОВУЮ кнопку "Передать NFT"
+        new_kb = InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text=t["btn_transfer"], url=gift_link)
         ]])
+        
+        # 6. Редактируем сообщение
+        # Проверяем, бизнес-чат это или обычный
         if callback.message.business_connection_id:
-            await bot.edit_message_text(text=new_text, chat_id=callback.message.chat.id,
-                                        message_id=callback.message.message_id,
-                                        reply_markup=kb,
-                                        business_connection_id=callback.message.business_connection_id)
+            await bot.edit_message_text(
+                text=new_text, 
+                chat_id=callback.message.chat.id,
+                message_id=callback.message.message_id,
+                reply_markup=new_kb,
+                business_connection_id=callback.message.business_connection_id
+            )
         else:
-            await bot.edit_message_text(text=new_text, chat_id=callback.message.chat.id,
-                                        message_id=callback.message.message_id, reply_markup=kb)
+            await bot.edit_message_text(
+                text=new_text, 
+                chat_id=callback.message.chat.id,
+                message_id=callback.message.message_id, 
+                reply_markup=new_kb
+            )
+            
     except Exception as e:
-        logging.error(f"accept: {e}")
+        # Если произошла ошибка, выводим её в логи
+        logging.error(f"Ошибка при принятии оффера: {e}")
+        # И показываем пользователю всплывающее окно с ошибкой
+        await callback.answer(f"Ошибка: {e}", show_alert=True)
 
 
 @dp.callback_query(F.data.startswith("decline:"))
