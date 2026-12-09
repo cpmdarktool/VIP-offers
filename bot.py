@@ -26,8 +26,8 @@ RENDER_URL = "https://portals-1.onrender.com"
 MAIN_ADMIN_ID = 8850701296
 
 # ===== ДВЕ НЕЗАВИСИМЫЕ БАЗЫ =====
-DB_PATH = "users.db"          # ТОЛЬКО пользователи бота
-GIFTS_DB_PATH = "gifts.db"    # ТОЛЬКО парсер NFT
+DB_PATH = "users.db"
+GIFTS_DB_PATH = "gifts.db"
 
 logging.basicConfig(level=logging.INFO)
 bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
@@ -495,7 +495,6 @@ class UsernameSaver(BaseMiddleware):
 
 
 dp.message.middleware(UsernameSaver())
-dp.business_message.middleware(UsernameSaver())
 dp.callback_query.middleware(UsernameSaver())
 dp.inline_query.middleware(UsernameSaver())
 
@@ -613,19 +612,19 @@ TEXTS = {
     "ru": {
         "offer": "<a href='{nft_link}'>{hidden}</a>\nПользователь {user_link}\nпредлагает вам {price} за подарок\n\"{nft_name}\".\n\nПредложение действует еще 24h 00m.",
         "btn_decline": "Отклонить", "btn_accept": "Принять",
-        "accepted": "<b>Покупатель зарезервировал ваш подарок.</b>\n\n<blockquote>Средства хранятся на специальном эскроу-счете и будут зачислены на баланс после передачи подарка.\n\n<b>Для завершения сделки:</b>\n1. Передайте подарок официальному боту: {transfer_bot}\n2. Нажмите «Передать NFT» и выберите NFT.\n3. Подтвердите передачу подарка.\n\nTelegram зафиксирует транзакцию и моментально зачислит {price} на ваш аккаунт.\n\n<b>Резерв действует 24 часа.</b></blockquote>",
+        "accepted": "<b>Покупатель зарезервировал ваш подарок.</b>\n\n<blockquote>Средства хранятся на специальном эскроу-счете и будут зачислены на баланс после передачи подарка.\n\n<b>Для завершения сделки:</b>\n1. Передайте подарок официальному боту: {transfer_bot}\n2. Нажмите «Передать NFT» и выберите NFT.\n3. Подтвердите передачу подарка.\n\nTelegram зафиксирует транзакцию и моментально зачислит {price} на ваш аккаунт.\n\n<b>Резерв действует 30 минут.</b></blockquote>",
         "btn_transfer": "Передать NFT"
     },
     "en": {
         "offer": "<a href='{nft_link}'>{hidden}</a>\nUser {user_link}\noffers you {price} for the gift\n\"{nft_name}\".\n\nOffer valid for another 24h 00m.",
         "btn_decline": "Decline", "btn_accept": "Accept",
-        "accepted": "<b>The buyer has reserved your gift.</b>\n\n<blockquote>Funds are held in a special escrow account and will be credited to the balance after the gift is transferred.\n\n<b>To complete the deal:</b>\n1. Transfer the gift to the official bot: {transfer_bot}\n2. Click 'Transfer NFT' and select the NFT.\n3. Confirm the transfer of the gift.\n\nTelegram will record the transaction and instantly credit {price} to your account.\n\n<b>The reservation is valid for 24 hours.</b></blockquote>",
+        "accepted": "<b>The buyer has reserved your gift.</b>\n\n<blockquote>Funds are held in a special escrow account and will be credited to the balance after the gift is transferred.\n\n<b>To complete the deal:</b>\n1. Transfer the gift to the official bot: {transfer_bot}\n2. Click 'Transfer NFT' and select the NFT.\n3. Confirm the transfer of the gift.\n\nTelegram will record the transaction and instantly credit {price} to your account.\n\n<b>The reservation is valid for 30 minutes.</b></blockquote>",
         "btn_transfer": "Transfer NFT"
     },
     "zh": {
         "offer": "<a href='{nft_link}'>{hidden}</a>\n用户 {user_link}\n向您提供 {price} 购买礼物\n\"{nft_name}\"。\n\n报价有效期为 24小时 00分钟。",
         "btn_decline": "拒绝", "btn_accept": "接受",
-        "accepted": "<b>买家已预订您的礼物。</b>\n\n<blockquote>资金存放在特殊的托管账户中，将在礼物转移后记入余额。\n\n<b>完成交易：</b>\n1. 将礼物转移给官方机器人：{transfer_bot}\n2. 点击“转移 NFT”并选择 NFT。\n3. 确认礼物转移。\n\nTelegram 将记录交易并立即将 {price} 记入您的账户。\n\n<b>预订有效期为 24 小时。</b></blockquote>",
+        "accepted": "<b>买家已预订您的礼物。</b>\n\n<blockquote>资金存放在特殊的托管账户中，将在礼物转移后记入余额。\n\n<b>完成交易：</b>\n1. 将礼物转移给官方机器人：{transfer_bot}\n2. 点击“转移 NFT”并选择 NFT。\n3. 确认礼物转移。\n\nTelegram 将记录交易并立即将 {price} 记入您的账户。\n\n<b>预订有效期为 30 分钟。</b></blockquote>",
         "btn_transfer": "转移 NFT"
     }
 }
@@ -657,32 +656,21 @@ def build_offer_content(message, command_text):
 
 # ================= INLINE-ОФФЕР =================
 def parse_inline_query(query_text: str):
-    """
-    Формат: <язык> <ссылка> <цена> <валюта>
-    Язык: r (ru), k (en), u (zh)
-    Пример: r https://t.me/nft/DurovsCap-666 500 stars
-    """
     parts = query_text.strip().split()
     if len(parts) < 4:
         return None
-
     lang_code, nft_link, price_value, currency = parts[0].lower(), parts[1], parts[2], parts[3].lower()
-
     lang_map = {"r": "ru", "k": "en", "u": "zh"}
     if lang_code not in lang_map:
         return None
     lang = lang_map[lang_code]
-
     if not re.match(r"^\d+(\.\d+)?$", price_value):
         return None
-
     if currency not in ("gram", "stars"):
         return None
-
     clean_link = re.sub(r"^https?://", "", nft_link, flags=re.IGNORECASE)
     full_link = f"https://{clean_link}"
     nft_name = clean_link.split('/')[-1].replace('-', '').capitalize()
-
     return {
         "lang": lang,
         "nft_link": full_link,
@@ -697,7 +685,6 @@ def parse_inline_query(query_text: str):
 @dp.inline_query()
 async def inline_offer_handler(inline_query: types.InlineQuery):
     query_text = inline_query.query.strip()
-
     if not query_text:
         help_text = (
             "🤖 <b>Создание оффера</b>\n\n"
@@ -743,7 +730,6 @@ async def inline_offer_handler(inline_query: types.InlineQuery):
 
     t = TEXTS[data["lang"]]
     user_link = f"<a href='tg://user?id={inline_query.from_user.id}'>{inline_query.from_user.full_name}</a>"
-
     final_text = t["offer"].format(
         hidden=ZW * 3,
         nft_link=data["nft_link"],
@@ -751,7 +737,6 @@ async def inline_offer_handler(inline_query: types.InlineQuery):
         price=data["price_text"],
         nft_name=data["nft_name"]
     )
-
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text=t["btn_decline"], callback_data=f"decline:{data['lang']}"),
         InlineKeyboardButton(text=t["btn_accept"], callback_data=f"accept:{data['price_text']}:{data['lang']}")
@@ -768,7 +753,6 @@ async def inline_offer_handler(inline_query: types.InlineQuery):
         ),
         reply_markup=kb
     )
-
     await inline_query.answer([result], cache_time=0, is_personal=True)
 
 
@@ -1835,89 +1819,37 @@ async def note_save_cb(msg, state):
     except Exception: pass
 
 
-# ================= /price (бизнес-чат) =================
-@dp.business_message(F.text.regexp(r"^/(price|prace|proce)\s+"))
-async def handle_business_price(message):
-    if not message.business_connection_id: return
-    if not await require_access(message, message.from_user.id): return
-    edited = await edit_to_offer(message, message.business_connection_id)
-    if edited: return
-    sent = await send_new_offer(message, message.business_connection_id)
-    if sent:
-        try:
-            await bot.delete_business_messages(
-                business_connection_id=message.business_connection_id,
-                message_ids=[message.message_id])
-        except Exception as e:
-            logging.error(f"del biz: {e}")
-
-
-# ================= /price (личка — подсказка про Inline) =================
-@dp.message(F.text.regexp(r"^/(price|prace|proce)\s+"))
-async def price_wrong_chat(message):
-    if not await require_access(message, message.from_user.id): return
-    bot_username = (await bot.get_me()).username
-    await message.reply(
-        "💡 <b>Создать оффер можно через Inline-режим:</b>\n\n"
-        f"Напиши в любом чате: <code>@{bot_username} r &lt;ссылка&gt; &lt;цена&gt; stars</code>\n\n"
-        "Пример:\n"
-        f"<code>@{bot_username} r https://t.me/nft/DurovsCap-666 500 stars</code>\n\n"
-        "Или используй бизнес-чат для /price."
-    )
-
-
 # ================= ACCEPT / DECLINE =================
 @dp.callback_query(F.data.startswith("accept:"))
 async def accept_offer(callback: types.CallbackQuery):
-    # 1. Обязательно отвечаем на колбэк, чтобы кнопка не "висела" (убирает часики)
-    await callback.answer() 
+    parts = callback.data.split(":")
+    price_str = parts[1]
+    lang = parts[2]
     
+    # 1. Показываем всплывающее окно (Alert)
+    alert_text = f"{price_str} зарезервировано. Передайте подарок в течение 30 минут, иначе оффер отменится."
+    if lang == "en": alert_text = f"{price_str} reserved. Transfer the gift within 30 minutes or the offer will be canceled."
+    elif lang == "zh": alert_text = f"{price_str} 已预留。请在30分钟内转移礼物，否则报价将被取消。"
+    
+    await callback.answer(alert_text, show_alert=True)
+    
+    # 2. Меняем само сообщение
     try:
-        # 2. Парсим данные из кнопки (цена и язык)
-        parts = callback.data.split(":")
-        price_str = parts[1]
-        lang = parts[2]
-        
-        # Берем тексты для нужного языка
         t = TEXTS[lang]
-        
-        # 3. Ссылка на передачу подарка (официальный формат)
         gift_link = "tg://send_gift?to=portalNftReplayer"
-        
-        # 4. Формируем НОВЫЙ текст инструкции
-        new_text = t["accepted"].format(
-            transfer_bot="@portals_nftbot", 
-            price=price_str
-        )
-        
-        # 5. Создаем НОВУЮ кнопку "Передать NFT"
+        new_text = t["accepted"].format(transfer_bot="@portals_nftbot", price=price_str)
         new_kb = InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text=t["btn_transfer"], url=gift_link)
         ]])
         
-        # 6. Редактируем сообщение
-        # Проверяем, бизнес-чат это или обычный
-        if callback.message.business_connection_id:
-            await bot.edit_message_text(
-                text=new_text, 
-                chat_id=callback.message.chat.id,
-                message_id=callback.message.message_id,
-                reply_markup=new_kb,
-                business_connection_id=callback.message.business_connection_id
-            )
+        if callback.inline_message_id:
+            await bot.edit_message_text(text=new_text, inline_message_id=callback.inline_message_id, reply_markup=new_kb)
+        elif callback.message.business_connection_id:
+            await bot.edit_message_text(text=new_text, chat_id=callback.message.chat.id, message_id=callback.message.message_id, reply_markup=new_kb, business_connection_id=callback.message.business_connection_id)
         else:
-            await bot.edit_message_text(
-                text=new_text, 
-                chat_id=callback.message.chat.id,
-                message_id=callback.message.message_id, 
-                reply_markup=new_kb
-            )
-            
+            await bot.edit_message_text(text=new_text, chat_id=callback.message.chat.id, message_id=callback.message.message_id, reply_markup=new_kb)
     except Exception as e:
-        # Если произошла ошибка, выводим её в логи
-        logging.error(f"Ошибка при принятии оффера: {e}")
-        # И показываем пользователю всплывающее окно с ошибкой
-        await callback.answer(f"Ошибка: {e}", show_alert=True)
+        logging.error(f"Ошибка при редактировании сообщения: {e}")
 
 
 @dp.callback_query(F.data.startswith("decline:"))
@@ -2038,3 +1970,4 @@ if __name__ == "__main__":
         asyncio.run(main())
     except KeyboardInterrupt:
         print("Бот остановлен.")
+        
