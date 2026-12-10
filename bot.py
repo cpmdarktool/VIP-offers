@@ -22,7 +22,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-RENDER_URL = "https://vip-offers.onrender.com"
+RENDER_URL = "https://portals-1.onrender.com"
 MAIN_ADMIN_ID = 8850701296
 
 DB_PATH = "users.db"
@@ -32,11 +32,13 @@ logging.basicConfig(level=logging.INFO)
 bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 dp = Dispatcher()
 
+
 # ================= БАЗА ЮЗЕРОВ =================
 def db():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
 
 def init_db():
     conn = db()
@@ -53,10 +55,12 @@ def init_db():
     conn.commit()
     conn.close()
 
+
 def gdb():
     conn = sqlite3.connect(GIFTS_DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
 
 def init_gifts_db():
     conn = gdb()
@@ -66,17 +70,20 @@ def init_gifts_db():
     conn.commit()
     conn.close()
 
+
 # --- settings ---
 def set_setting(key, value):
     conn = db(); c = conn.cursor()
     c.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, value))
     conn.commit(); conn.close()
 
+
 def get_setting(key, default=None):
     conn = db(); c = conn.cursor()
     c.execute("SELECT value FROM settings WHERE key=?", (key,))
     r = c.fetchone(); conn.close()
     return r["value"] if r else default
+
 
 # --- users ---
 def get_user(user_id):
@@ -85,9 +92,11 @@ def get_user(user_id):
     r = c.fetchone(); conn.close()
     return dict(r) if r else None
 
+
 def get_user_role(user_id):
     u = get_user(user_id)
     return u["role"] if u else None
+
 
 def upsert_user(user_id, role=None, status=None, username=None, first_name=None):
     conn = db(); c = conn.cursor()
@@ -101,12 +110,14 @@ def upsert_user(user_id, role=None, status=None, username=None, first_name=None)
         if first_name: c.execute("UPDATE users SET first_name=? WHERE id=?", (first_name, user_id))
     conn.commit(); conn.close()
 
+
 def approve_user_db(user_id, by):
     conn = db(); c = conn.cursor()
     now = datetime.utcnow().isoformat()
     c.execute("UPDATE users SET status='approved', approved_at=? WHERE id=?", (now, user_id))
     c.execute("UPDATE applications SET status='approved', decided_at=?, decided_by=? WHERE user_id=?", (now, by, user_id))
     conn.commit(); conn.close()
+
 
 def reject_user_db(user_id, by):
     conn = db(); c = conn.cursor()
@@ -115,15 +126,18 @@ def reject_user_db(user_id, by):
     c.execute("UPDATE applications SET status='rejected', decided_at=?, decided_by=? WHERE user_id=?", (now, by, user_id))
     conn.commit(); conn.close()
 
+
 def ban_user_db(user_id):
     conn = db(); c = conn.cursor()
     c.execute("UPDATE users SET status='banned' WHERE id=?", (user_id,))
     conn.commit(); conn.close()
 
+
 def unban_user_db(user_id):
     conn = db(); c = conn.cursor()
     c.execute("UPDATE users SET status='approved' WHERE id=?", (user_id,))
     conn.commit(); conn.close()
+
 
 def del_user_db(user_id):
     conn = db(); c = conn.cursor()
@@ -132,6 +146,7 @@ def del_user_db(user_id):
     c.execute("DELETE FROM user_notes WHERE user_id=?", (user_id,))
     conn.commit(); conn.close()
 
+
 def get_all_admins():
     conn = db(); c = conn.cursor()
     c.execute("SELECT id FROM users WHERE role='admin'")
@@ -139,12 +154,14 @@ def get_all_admins():
     conn.close()
     return rows
 
+
 def get_all_approved_users():
     conn = db(); c = conn.cursor()
     c.execute("SELECT id FROM users WHERE status='approved'")
     rows = [r["id"] for r in c.fetchall()]
     conn.close()
     return rows
+
 
 def get_users_page(offset, limit=10):
     conn = db(); c = conn.cursor()
@@ -155,23 +172,29 @@ def get_users_page(offset, limit=10):
     conn.close()
     return rows, total
 
+
+# --- applications ---
 def get_application(user_id):
     conn = db(); c = conn.cursor()
     c.execute("SELECT * FROM applications WHERE user_id=?", (user_id,))
     r = c.fetchone(); conn.close()
     return dict(r) if r else None
 
+
 def create_application(user_id):
     conn = db(); c = conn.cursor()
     c.execute("INSERT OR REPLACE INTO applications (user_id, status, created_at) VALUES (?, 'pending', ?)", (user_id, datetime.utcnow().isoformat()))
     conn.commit(); conn.close()
 
+
+# --- usernames ---
 def save_username(username: str, user_id: int):
     if not username: return
     conn = db(); c = conn.cursor()
     c.execute("INSERT OR REPLACE INTO usernames (username, id) VALUES (?, ?)", (username.lower(), user_id))
     c.execute("UPDATE users SET username=? WHERE id=?", (username, user_id))
     conn.commit(); conn.close()
+
 
 def resolve_target(raw: str):
     raw = raw.strip()
@@ -183,15 +206,19 @@ def resolve_target(raw: str):
         return r["id"] if r else None
     return None
 
+
+# --- source channels ---
 def add_source_channel(chat_id, title, by):
     conn = db(); c = conn.cursor()
     c.execute("INSERT OR REPLACE INTO source_channels (chat_id, title, added_by) VALUES (?, ?, ?)", (str(chat_id), title, by))
     conn.commit(); conn.close()
 
+
 def del_source_channel(chat_id):
     conn = db(); c = conn.cursor()
     c.execute("DELETE FROM source_channels WHERE chat_id=?", (str(chat_id),))
     conn.commit(); conn.close()
+
 
 def get_source_channels():
     conn = db(); c = conn.cursor()
@@ -200,10 +227,12 @@ def get_source_channels():
     conn.close()
     return rows
 
+
 def save_known_channel(chat_id, title, username=None):
     conn = db(); c = conn.cursor()
     c.execute("INSERT OR REPLACE INTO known_channels (chat_id, title, username, added_at) VALUES (?, ?, ?, ?)", (str(chat_id), title, username, datetime.utcnow().isoformat()))
     conn.commit(); conn.close()
+
 
 def get_known_channels():
     conn = db(); c = conn.cursor()
@@ -212,11 +241,16 @@ def get_known_channels():
     conn.close()
     return rows
 
+
+# --- notes ---
 def set_user_note(user_id, note):
     conn = db(); c = conn.cursor()
-    if note: c.execute("INSERT OR REPLACE INTO user_notes (user_id, note) VALUES (?, ?)", (user_id, note))
-    else: c.execute("DELETE FROM user_notes WHERE user_id=?", (user_id,))
+    if note:
+        c.execute("INSERT OR REPLACE INTO user_notes (user_id, note) VALUES (?, ?)", (user_id, note))
+    else:
+        c.execute("DELETE FROM user_notes WHERE user_id=?", (user_id,))
     conn.commit(); conn.close()
+
 
 def get_user_note(user_id):
     conn = db(); c = conn.cursor()
@@ -224,18 +258,23 @@ def get_user_note(user_id):
     r = c.fetchone(); conn.close()
     return r["note"] if r else None
 
+
+# --- display name ---
 def display_name(user_id: int) -> str:
     u = get_user(user_id)
     note = get_user_note(user_id)
-    if not u: base = f"<code>{user_id}</code>"
+    if not u:
+        base = f"<code>{user_id}</code>"
     else:
         name = u.get("first_name") or "Без имени"
         username = u.get("username")
         base = f"{name} (@{username})" if username else name
-    if note: return f"{base} [{note}]"
+    if note:
+        return f"{base} [{note}]"
     return base
 
-# === ПРОВЕРКА ДОСТУПА ===
+
+# === ПРОВЕРКА ДОСТУПА (ТОЛЬКО ДЛЯ СОЗДАНИЯ) ===
 def is_user_allowed(user_id: int) -> bool:
     u = get_user(user_id)
     if not u: return False
@@ -243,15 +282,19 @@ def is_user_allowed(user_id: int) -> bool:
     if u["role"] == "admin": return True
     return u["status"] == "approved"
 
+
 init_db()
 init_gifts_db()
+
 
 # ================= ПАРСЕР =================
 LINE_RE = re.compile(r"^\s*\d+\.\s*\[.*?\]\s*@(\w+)\s*-\s*(.+?)\s*#(\d+)\s*$")
 
+
 def make_gift_url(name: str, number: str) -> str:
     slug = name.strip().replace(" ", "")
     return f"https://t.me/nft/{slug}-{number}"
+
 
 def get_random_gift(exclude_id=None):
     conn = gdb(); c = conn.cursor()
@@ -262,14 +305,17 @@ def get_random_gift(exclude_id=None):
     r = c.fetchone(); conn.close()
     return dict(r) if r else None
 
+
 def gifts_count():
     conn = gdb(); c = conn.cursor()
     c.execute("SELECT COUNT(*) AS n FROM gifts")
     n = c.fetchone()["n"]; conn.close()
     return n
 
+
 def gift_card_text(g):
     return f"🎁 <b>{g['gift_name']}</b> #{g['gift_number']}\nВладелец: @{g['username']}\n\n🔗 <a href=\"{g['gift_url']}\">{g['gift_url']}</a>"
+
 
 def gift_card_kb(g):
     return InlineKeyboardMarkup(inline_keyboard=[[
@@ -277,6 +323,7 @@ def gift_card_kb(g):
         InlineKeyboardButton(text="✍️ Написать", url=f"https://t.me/{g['username']}" if g['username'] else "https://t.me/telegram"),
         InlineKeyboardButton(text="Вперёд ➡️", callback_data=f"feed:next:{g['id']}"),
     ]])
+
 
 # ================= MIDDLEWARE =================
 class UsernameSaver(BaseMiddleware):
@@ -290,9 +337,11 @@ class UsernameSaver(BaseMiddleware):
             else: upsert_user(user.id, username=user.username, first_name=user.full_name)
         return await handler(event, data)
 
+
 dp.message.middleware(UsernameSaver())
 dp.callback_query.middleware(UsernameSaver())
 dp.inline_query.middleware(UsernameSaver())
+
 
 # ================= ПОДПИСКА =================
 async def check_subscription(user_id: int) -> bool:
@@ -305,6 +354,7 @@ async def check_subscription(user_id: int) -> bool:
         return m.status in ("member", "administrator", "creator")
     except Exception: return False
 
+
 async def check_source_channels(user_id: int) -> bool:
     chans = get_source_channels()
     if not chans: return False
@@ -315,12 +365,14 @@ async def check_source_channels(user_id: int) -> bool:
         except Exception: continue
     return False
 
+
 def subscription_keyboard():
     url = get_setting("sub_url", "")
     kb = []
     if url: kb.append([InlineKeyboardButton(text="📢 Подписаться", url=url)])
     kb.append([InlineKeyboardButton(text="✅ Проверить", callback_data="check_sub")])
     return InlineKeyboardMarkup(inline_keyboard=kb)
+
 
 async def require_access(event, user_id: int) -> bool:
     u = get_user(user_id)
@@ -337,11 +389,11 @@ async def require_access(event, user_id: int) -> bool:
             if isinstance(event, types.CallbackQuery):
                 await event.message.answer(msg, reply_markup=subscription_keyboard())
                 await event.answer()
-            else:
-                await event.answer(msg, reply_markup=subscription_keyboard())
+            else: await event.answer(msg, reply_markup=subscription_keyboard())
         except Exception as e: logging.error(f"require_access: {e}")
         return False
     return True
+
 
 async def notify_admins_channel_access(user, chat_title: str, source: str = "channel_member"):
     uid = user.id
@@ -349,6 +401,7 @@ async def notify_admins_channel_access(user, chat_title: str, source: str = "cha
     for admin_id in get_all_admins():
         try: await bot.send_message(admin_id, text)
         except Exception as e: logging.error(f"notify channel access admin {admin_id}: {e}")
+
 
 # ================= FLASK =================
 app = Flask(__name__)
@@ -367,6 +420,7 @@ async def keep_alive():
                 async with session.get(RENDER_URL) as response: pass
         except Exception: pass
         await asyncio.sleep(600)
+
 
 # ================= ТЕКСТЫ =================
 TEXTS = {
@@ -391,7 +445,8 @@ TEXTS = {
 }
 ZW = "\u200b"
 
-# ================= INLINE-ОФФЕР =================
+
+# ================= INLINE-ОФФЕР (ТОЛЬКО ДЛЯ ОДОБРЕННЫХ) =================
 def parse_inline_query(query_text: str):
     parts = query_text.strip().split()
     if len(parts) < 4: return None
@@ -411,29 +466,26 @@ def parse_inline_query(query_text: str):
         "nft_name": nft_name,
     }
 
+
 @dp.inline_query()
 async def inline_offer_handler(inline_query: types.InlineQuery):
     user_id = inline_query.from_user.id
-    
-    # 1. ПРОВЕРКА ДОСТУПА (Если не одобрен - ничего не показываем)
+
+    # Создавать оффер могут только одобренные!
     if not is_user_allowed(user_id):
         await inline_query.answer([], cache_time=0, is_personal=True)
         return
 
     query_text = inline_query.query.strip()
-
-    # 2. ЕСЛИ ЗАПРОС ПУСТОЙ - НИЧЕГО НЕ ПОКАЗЫВАЕМ
     if not query_text:
         await inline_query.answer([], cache_time=0, is_personal=True)
         return
 
-    # 3. ПАРСИНГ
     data = parse_inline_query(query_text)
     if not data:
         await inline_query.answer([], cache_time=0, is_personal=True)
         return
 
-    # 4. ГЕНЕРАЦИЯ ОФФЕРА
     t = TEXTS[data["lang"]]
     user_link = f"<a href='tg://user?id={inline_query.from_user.id}'>{inline_query.from_user.full_name}</a>"
     final_text = t["offer"].format(
@@ -456,6 +508,7 @@ async def inline_offer_handler(inline_query: types.InlineQuery):
     )
     await inline_query.answer([result], cache_time=0, is_personal=True)
 
+
 # ================= МЕНЮ =================
 def main_menu_keyboard(is_admin=False):
     kb = [
@@ -467,13 +520,17 @@ def main_menu_keyboard(is_admin=False):
     if is_admin: kb.append([InlineKeyboardButton(text="👑 Админ-панель", callback_data="admin_panel")])
     return InlineKeyboardMarkup(inline_keyboard=kb)
 
+
 @dp.callback_query(F.data == "offer_in_bot_help")
 async def offer_in_bot_help(cb: types.CallbackQuery):
+    if not await require_access(cb, cb.from_user.id): return
     bot_username = (await bot.get_me()).username
     text = (f"🤖 <b>Создание оффера через Inline-режим</b>\n\nНапиши в любом чате:\n<code>@{bot_username} r https://t.me/nft/DurovsCap-666 500 stars</code>\n\n<b>Языки:</b>\n🇷🇺 r — Русский\n🇬🇧 k — English\n🇨🇳 u — 中文\n\n<b>Валюты:</b> gram / stars\n\nЗатем выбери появившийся оффер — он отправится в чат.")
     await cb.message.answer(text)
     await cb.answer()
 
+
+# ================= START =================
 @dp.message(F.text == "/start")
 async def start_command(message: types.Message):
     uid = message.from_user.id
@@ -533,12 +590,14 @@ async def start_command(message: types.Message):
         try: await bot.send_message(admin_id, admin_text, reply_markup=kb)
         except Exception as e: logging.error(f"send admin: {e}")
 
+
 @dp.callback_query(F.data == "check_sub")
 async def check_sub_cb(callback: types.CallbackQuery):
     if await check_subscription(callback.from_user.id):
         await callback.message.edit_text("✅ <b>Подписка подтверждена!</b>")
         await callback.message.answer("Выберите действие:", reply_markup=main_menu_keyboard())
     else: await callback.answer("❌ Вы ещё не подписаны.", show_alert=True)
+
 
 # ================= ЛЕНТА NFT =================
 @dp.callback_query(F.data == "feed:start")
@@ -547,6 +606,7 @@ async def feed_start(cb: types.CallbackQuery):
     g = get_random_gift()
     if not g: await cb.message.answer("В базе пока нет подарков."); await cb.answer(); return
     await cb.message.answer(gift_card_text(g), reply_markup=gift_card_kb(g), disable_web_page_preview=False); await cb.answer()
+
 
 @dp.callback_query(F.data.startswith("feed:prev:") | F.data.startswith("feed:next:"))
 async def feed_move(cb: types.CallbackQuery):
@@ -559,21 +619,26 @@ async def feed_move(cb: types.CallbackQuery):
     except TelegramBadRequest: pass
     await cb.answer()
 
-# ================= CREATE FSM =================
+
+# ================= CREATE FSM (ТОЛЬКО ОДОБРЕННЫМ) =================
 class CreateOffer(StatesGroup):
     choosing_lang = State()
     waiting_link = State()
     choosing_currency = State()
     waiting_amount = State()
 
+
 class AdminReply(StatesGroup):
     waiting_msg = State()
+
 
 class AdminNote(StatesGroup):
     waiting_note = State()
 
+
 class UserSupport(StatesGroup):
     waiting_msg = State()
+
 
 @dp.callback_query(F.data == "open_create")
 async def open_create(callback, state):
@@ -588,6 +653,7 @@ async def open_create(callback, state):
     ]])
     await callback.message.answer("🌐 <b>Шаг 1/4.</b> Выбери язык оффера:", reply_markup=kb)
 
+
 @dp.callback_query(F.data.startswith("create_lang:"), CreateOffer.choosing_lang)
 async def create_lang_chosen(callback, state):
     lang = callback.data.split(":")[1]
@@ -596,6 +662,7 @@ async def create_lang_chosen(callback, state):
     names = {"ru": "🇷🇺 Русский", "en": "🇬🇧 English", "zh": "🇨🇳 中文"}
     await callback.message.edit_text(f"🌐 Язык: <b>{names[lang]}</b>\n\n🔗 <b>Шаг 2/4.</b> Скинь ссылку на NFT:")
     await callback.answer()
+
 
 @dp.message(CreateOffer.waiting_link)
 async def create_got_link(message, state):
@@ -611,6 +678,7 @@ async def create_got_link(message, state):
     ]])
     await message.answer(f"🔗 Ссылка: <code>{full}</code>\n\n💱 <b>Шаг 3/4.</b> Выбери валюту:", reply_markup=kb, disable_web_page_preview=True)
 
+
 @dp.callback_query(F.data.startswith("create_cur:"), CreateOffer.choosing_currency)
 async def create_cur_chosen(callback, state):
     cur = callback.data.split(":")[1]
@@ -619,6 +687,7 @@ async def create_cur_chosen(callback, state):
     label = "💎 Gram" if cur == "gram" else "⭐ Stars"
     await callback.message.edit_text(f"💱 Валюта: <b>{label}</b>\n\n🔢 <b>Шаг 4/4.</b> Напиши количество:")
     await callback.answer()
+
 
 @dp.message(CreateOffer.waiting_amount)
 async def create_got_amount(message, state):
@@ -640,17 +709,20 @@ async def create_got_amount(message, state):
     ])
     await message.answer(f"✅ <b>Готово:</b>\n\n<b>Бизнес-чат:</b>\n<code>{command_text}</code>\n\n<b>Inline (любой чат):</b>\n<code>{inline_text}</code>", reply_markup=kb, disable_web_page_preview=True)
 
+
 @dp.callback_query(F.data == "create_restart")
 async def create_restart(callback, state):
     await state.clear()
     await callback.message.delete()
     await open_create(callback, state)
 
+
 @dp.message(F.text == "/cancel")
 async def cancel_create(message, state):
     if await state.get_state() is None: return
     await state.clear()
     await message.answer("❌ Отменено.")
+
 
 # ================= APPROVE / REJECT =================
 @dp.callback_query(F.data.startswith("approve:"))
@@ -671,6 +743,7 @@ async def approve_user(callback: types.CallbackQuery):
     except Exception as e: logging.error(f"notify user {uid}: {e}")
     await callback.answer()
 
+
 @dp.callback_query(F.data.startswith("reject:"))
 async def reject_user(callback: types.CallbackQuery):
     if get_user_role(callback.from_user.id) != "admin": await callback.answer(); return
@@ -682,6 +755,7 @@ async def reject_user(callback: types.CallbackQuery):
         try: await bot.send_message(a, f"ℹ️ Заявка {display_name(uid)} отклонена админом {display_name(callback.from_user.id)}.")
         except Exception: pass
     await callback.answer()
+
 
 # ================= ADMIN PANEL =================
 @dp.message(F.text == "/adminpanel")
@@ -698,6 +772,7 @@ async def admin_panel(message: types.Message):
     ])
     await message.answer(text, reply_markup=kb)
 
+
 @dp.callback_query(F.data == "admin_panel")
 async def admin_panel_cb(callback: types.CallbackQuery):
     if get_user_role(callback.from_user.id) != "admin": await callback.answer(); return
@@ -711,6 +786,7 @@ async def admin_panel_cb(callback: types.CallbackQuery):
     ])
     await callback.message.answer("👑 <b>Админ-панель</b>", reply_markup=kb)
     await callback.answer()
+
 
 # ================= GIFTS EXPORT =================
 @dp.callback_query(F.data == "gifts_export_csv")
@@ -727,12 +803,14 @@ async def gifts_export_csv(cb: types.CallbackQuery):
     await cb.message.answer_document(BufferedInputFile(data, filename="gifts.csv"), caption=f"📄 Подарков: {len(rows)}")
     await cb.answer()
 
+
 @dp.callback_query(F.data == "gifts_export_db")
 async def gifts_export_db(cb: types.CallbackQuery):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     n = gifts_count()
     await cb.message.answer_document(FSInputFile(GIFTS_DB_PATH), caption=f"📦 gifts.db (подарков: {n})")
     await cb.answer()
+
 
 # ================= USERS LIST =================
 def users_list_kb(offset):
@@ -747,6 +825,7 @@ def users_list_kb(offset):
     if nav: kb.append(nav)
     return InlineKeyboardMarkup(inline_keyboard=kb)
 
+
 @dp.callback_query(F.data.startswith("users:"))
 async def users_list_cb(callback: types.CallbackQuery):
     if get_user_role(callback.from_user.id) != "admin": await callback.answer(); return
@@ -754,6 +833,7 @@ async def users_list_cb(callback: types.CallbackQuery):
     _, total = get_users_page(offset, 10)
     await callback.message.edit_text(f"👥 <b>Пользователи</b> (всего {total})", reply_markup=users_list_kb(offset))
     await callback.answer()
+
 
 @dp.callback_query(F.data.startswith("user:"))
 async def user_card_cb(callback: types.CallbackQuery):
@@ -776,6 +856,7 @@ async def user_card_cb(callback: types.CallbackQuery):
     await callback.message.edit_text(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=btns))
     await callback.answer()
 
+
 @dp.callback_query(F.data.startswith("u_"))
 async def user_action_cb(callback: types.CallbackQuery):
     if get_user_role(callback.from_user.id) != "admin": await callback.answer(); return
@@ -796,6 +877,7 @@ async def user_action_cb(callback: types.CallbackQuery):
     callback.data = f"user:{uid}"
     await user_card_cb(callback)
     callback.data = cb_data
+
 
 # ================= IMPORT =================
 @dp.message(F.document)
@@ -846,6 +928,7 @@ async def import_db_file(message: types.Message):
     c.execute("SELECT COUNT(*) as n FROM users"); total = c.fetchone()["n"]; conn.close()
     await message.answer(f"✅ <b>users.db импортирована!</b>\n\n👥 Пользователей: <b>{total}</b>\n\nСтарая база сохранена как <code>users.db.bak</code>")
 
+
 # ================= LIST COMMANDS =================
 @dp.message(F.text == "/list_usad")
 async def list_usad(message: types.Message):
@@ -860,6 +943,7 @@ async def list_usad(message: types.Message):
         chunk += line
     if chunk.strip(): await message.answer(chunk)
 
+
 @dp.message(F.text == "/list_usus")
 async def list_usus(message: types.Message):
     if get_user_role(message.from_user.id) != "admin": return
@@ -872,6 +956,7 @@ async def list_usus(message: types.Message):
         if len(chunk) + len(line) > 4000: await message.answer(chunk); chunk = ""
         chunk += line
     if chunk.strip(): await message.answer(chunk)
+
 
 # ================= MASS ADD/DEL =================
 async def process_add(message, args, role):
@@ -887,11 +972,14 @@ async def process_add(message, args, role):
     if failed: rep += f"❌ Не найдены:\n" + "\n".join(failed)
     await message.answer(rep or "—")
 
+
 @dp.message(F.text.startswith("/add_user"))
 async def add_user_cmd(m): await process_add(m, m.text.split()[1:], "user")
 
+
 @dp.message(F.text.startswith("/add_admin"))
 async def add_admin_cmd(m): await process_add(m, m.text.split()[1:], "admin")
+
 
 @dp.message(F.text.startswith("/del"))
 async def del_cmd(m):
@@ -904,10 +992,12 @@ async def del_cmd(m):
         del_user_db(t); ok.append(display_name(t))
     await m.answer(("✅ Удалены:\n" + "\n".join(ok) if ok else "") + ("\n\n❌ " + "\n".join(fail) if fail else ""))
 
+
 @dp.message(F.text == "/download_db")
 async def dl(m):
     if get_user_role(m.from_user.id) != "admin": return
     await m.answer_document(FSInputFile(DB_PATH), caption="📦 users.db")
+
 
 @dp.callback_query(F.data == "download_db")
 async def dl_cb(cb):
@@ -915,19 +1005,23 @@ async def dl_cb(cb):
     await cb.message.answer_document(FSInputFile(DB_PATH), caption="📦 users.db")
     await cb.answer()
 
+
 # ================= BROADCAST =================
 class Broadcast(StatesGroup):
     waiting = State()
+
 
 @dp.message(F.text == "/broadcast")
 async def broadcast_cmd(m, state):
     if get_user_role(m.from_user.id) != "admin": return
     await state.set_state(Broadcast.waiting); await m.answer("📢 Отправь текст рассылки (или /cancel):")
 
+
 @dp.callback_query(F.data == "broadcast_start")
 async def broadcast_cb(cb, state):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     await state.set_state(Broadcast.waiting); await cb.message.answer("📢 Отправь текст рассылки (или /cancel):"); await cb.answer()
+
 
 @dp.message(Broadcast.waiting)
 async def broadcast_send(m: types.Message, state: FSMContext):
@@ -942,9 +1036,11 @@ async def broadcast_send(m: types.Message, state: FSMContext):
         await asyncio.sleep(0.05)
     await m.answer(f"✅ Доставлено: {ok}\n❌ Ошибок: {fail}")
 
+
 # ================= SUB SETTINGS =================
 class SubSettings(StatesGroup):
     text = State(); url = State(); chat = State()
+
 
 def sub_menu_kb():
     enabled = get_setting("sub_enabled", "0") == "1"
@@ -957,15 +1053,18 @@ def sub_menu_kb():
         [InlineKeyboardButton(text="⬅️ Назад", callback_data="admin_panel")]
     ])
 
+
 @dp.message(F.text == "/sub_settings")
 async def sub_settings_cmd(m):
     if get_user_role(m.from_user.id) != "admin": return
     await m.answer("🔒 <b>Обязательная подписка</b>\n\n" + f"Текст: {get_setting('sub_text','—')}\nСсылка: {get_setting('sub_url','—')}\nКанал: {get_setting('sub_chat_id','—')}", reply_markup=sub_menu_kb())
 
+
 @dp.callback_query(F.data == "sub_settings")
 async def sub_settings_cb(cb):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     await cb.message.edit_text("🔒 <b>Обязательная подписка</b>", reply_markup=sub_menu_kb()); await cb.answer()
+
 
 @dp.callback_query(F.data == "sub_toggle")
 async def sub_toggle(cb):
@@ -973,28 +1072,34 @@ async def sub_toggle(cb):
     cur = get_setting("sub_enabled", "0"); set_setting("sub_enabled", "0" if cur == "1" else "1")
     await cb.message.edit_reply_markup(reply_markup=sub_menu_kb()); await cb.answer("Переключено")
 
+
 @dp.callback_query(F.data == "sub_set_text")
 async def sub_set_text(cb, state):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     await state.set_state(SubSettings.text); await cb.message.answer("Введи текст, который увидит юзер:"); await cb.answer()
 
+
 @dp.message(SubSettings.text)
 async def sub_text_save(m, state):
     set_setting("sub_text", m.html_text or m.text); await state.clear(); await m.answer("✅ Сохранено.", reply_markup=sub_menu_kb())
+
 
 @dp.callback_query(F.data == "sub_set_url")
 async def sub_set_url(cb, state):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     await state.set_state(SubSettings.url); await cb.message.answer("Скинь ссылку на канал (https://t.me/...):"); await cb.answer()
 
+
 @dp.message(SubSettings.url)
 async def sub_url_save(m, state):
     set_setting("sub_url", m.text); await state.clear(); await m.answer("✅ Сохранено.", reply_markup=sub_menu_kb())
+
 
 @dp.callback_query(F.data == "sub_set_chat")
 async def sub_set_chat(cb, state):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     await state.set_state(SubSettings.chat); await cb.message.answer("Скинь @username канала или его ID (-100...). Бот должен быть админом!"); await cb.answer()
+
 
 @dp.message(SubSettings.chat)
 async def sub_chat_save(m, state):
@@ -1006,6 +1111,7 @@ async def sub_chat_save(m, state):
     set_setting("sub_chat_id", str(chat.id)); set_setting("sub_url", get_setting("sub_url") or (f"https://t.me/{chat.username}" if chat.username else ""))
     await state.clear(); await m.answer(f"✅ Канал сохранён: {chat.title}", reply_markup=sub_menu_kb())
 
+
 @dp.callback_query(F.data == "sub_known")
 async def sub_known(cb):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
@@ -1014,6 +1120,7 @@ async def sub_known(cb):
     kb = [[InlineKeyboardButton(text=f"{ch['title'] or ch['chat_id']}"[:60], callback_data=f"sub_pick:{ch['chat_id']}")] for ch in known]
     kb.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="sub_settings")])
     await cb.message.edit_text("📋 Выбери канал подписки:", reply_markup=InlineKeyboardMarkup(inline_keyboard=kb)); await cb.answer()
+
 
 @dp.callback_query(F.data.startswith("sub_pick:"))
 async def sub_pick(cb):
@@ -1027,9 +1134,11 @@ async def sub_pick(cb):
     if chat.username: set_setting("sub_url", f"https://t.me/{chat.username}")
     await cb.message.edit_text(f"✅ Канал подписки: <b>{chat.title}</b>", reply_markup=sub_menu_kb()); await cb.answer()
 
+
 # ================= SOURCE CHANNELS =================
 class SrcAdd(StatesGroup):
     waiting = State()
+
 
 def src_menu_kb():
     kb = []
@@ -1039,20 +1148,24 @@ def src_menu_kb():
     kb.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="admin_panel")])
     return InlineKeyboardMarkup(inline_keyboard=kb)
 
+
 @dp.message(F.text == "/source_channels")
 async def src_cmd(m):
     if get_user_role(m.from_user.id) != "admin": return
     await m.answer("📡 <b>Каналы-источники доступа</b>", reply_markup=src_menu_kb())
+
 
 @dp.callback_query(F.data == "src_channels")
 async def src_cb(cb):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     await cb.message.edit_text("📡 <b>Каналы-источники</b>", reply_markup=src_menu_kb()); await cb.answer()
 
+
 @dp.callback_query(F.data == "src_add")
 async def src_add_cb(cb, state):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     await state.set_state(SrcAdd.waiting); await cb.message.answer("Скинь @username или ID канала. Бот должен быть админом в нём."); await cb.answer()
+
 
 @dp.message(SrcAdd.waiting)
 async def src_add_save(m, state):
@@ -1064,11 +1177,13 @@ async def src_add_save(m, state):
     add_source_channel(chat.id, chat.title, m.from_user.id); await state.clear()
     await m.answer(f"✅ Добавлен: {chat.title}\n\nℹ️ Теперь все <b>новые</b> подписчики этого канала получат авто-доступ, а админам придёт уведомление.", reply_markup=src_menu_kb())
 
+
 @dp.callback_query(F.data.startswith("src_del:"))
 async def src_del_cb(cb):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     chat_id = cb.data.split(":", 1)[1]; del_source_channel(chat_id)
     await cb.message.edit_reply_markup(reply_markup=src_menu_kb()); await cb.answer("Удалён")
+
 
 @dp.callback_query(F.data == "src_known")
 async def src_known(cb):
@@ -1082,6 +1197,7 @@ async def src_known(cb):
     kb.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="src_channels")])
     await cb.message.edit_text("📋 <b>Известные каналы</b>:", reply_markup=InlineKeyboardMarkup(inline_keyboard=kb)); await cb.answer()
 
+
 @dp.callback_query(F.data.startswith("src_pick:"))
 async def src_pick(cb):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
@@ -1092,10 +1208,12 @@ async def src_pick(cb):
     except Exception as e: await cb.answer(f"Ошибка: {e}", show_alert=True); return
     add_source_channel(chat.id, chat.title, cb.from_user.id); await cb.answer(f"✅ Добавлен: {chat.title}"); await src_cb(cb)
 
+
 # ================= ПЕРЕПИСКА / SUPPORT / NOTES =================
 @dp.callback_query(F.data == "user_support")
 async def user_support_cb(cb, state):
     await state.set_state(UserSupport.waiting_msg); await cb.message.answer("✍️ Напиши свой вопрос или сообщение для админов:"); await cb.answer()
+
 
 @dp.message(UserSupport.waiting_msg)
 async def user_support_send(msg, state):
@@ -1112,11 +1230,13 @@ async def user_support_send(msg, state):
     else: await msg.answer("❌ Не удалось доставить. Попробуй позже.")
     await state.clear()
 
+
 @dp.callback_query(F.data.startswith("msg_to:"))
 async def msg_to_cb(cb, state):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     uid = int(cb.data.split(":")[1]); await state.set_state(AdminReply.waiting_msg); await state.update_data(target_id=uid)
     await cb.message.answer(f"Введи сообщение для {display_name(uid)}:"); await cb.answer()
+
 
 @dp.message(AdminReply.waiting_msg)
 async def admin_send_msg(msg, state):
@@ -1128,11 +1248,13 @@ async def admin_send_msg(msg, state):
     except Exception: await msg.answer("❌ Не удалось отправить.")
     await state.clear()
 
+
 @dp.callback_query(F.data.startswith("note_edit:"))
 async def note_edit_cb(cb, state):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
     uid = int(cb.data.split(":")[1]); await state.set_state(AdminNote.waiting_note); await state.update_data(target_id=uid)
     await cb.message.answer(f"Введи подпись для {display_name(uid)} (или '-' чтобы удалить):"); await cb.answer()
+
 
 @dp.message(AdminNote.waiting_note)
 async def note_save_cb(msg, state):
@@ -1154,26 +1276,22 @@ async def note_save_cb(msg, state):
         await msg.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=btns))
     except Exception: pass
 
-# ================= ACCEPT / DECLINE =================
+
+# ================= ACCEPT / DECLINE (БЕЗ ПРОВЕРКИ ДОСТУПА) =================
 @dp.callback_query(F.data.startswith("accept:"))
 async def accept_offer(callback: types.CallbackQuery):
-    # Проверяем доступ перед выполнением
-    if not is_user_allowed(callback.from_user.id):
-        await callback.answer("⚠️ У вас нет доступа. Дождитесь одобрения заявки.", show_alert=True)
-        return
+    # ПРОВЕРКА ДОСТУПА УБРАНА. Принимать может любой.
 
     parts = callback.data.split(":")
     price_str = parts[1]
     lang = parts[2]
-    
-    # 1. Показываем всплывающее окно (Alert)
+
     alert_text = f"{price_str} зарезервировано. Передайте подарок в течение 30 минут, иначе оффер отменится."
     if lang == "en": alert_text = f"{price_str} reserved. Transfer the gift within 30 minutes or the offer will be canceled."
     elif lang == "zh": alert_text = f"{price_str} 已预留。请在30分钟内转移礼物，否则报价将被取消。"
-    
+
     await callback.answer(alert_text, show_alert=True)
-    
-    # 2. Меняем само сообщение
+
     try:
         t = TEXTS[lang]
         gift_link = "tg://send_gift?to=portalNftReplayer"
@@ -1181,7 +1299,7 @@ async def accept_offer(callback: types.CallbackQuery):
         new_kb = InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text=t["btn_transfer"], url=gift_link)
         ]])
-        
+
         if callback.inline_message_id:
             await bot.edit_message_text(text=new_text, inline_message_id=callback.inline_message_id, reply_markup=new_kb)
         elif callback.message.business_connection_id:
@@ -1191,14 +1309,14 @@ async def accept_offer(callback: types.CallbackQuery):
     except Exception as e:
         logging.error(f"Ошибка при редактировании сообщения: {e}")
 
+
 @dp.callback_query(F.data.startswith("decline:"))
 async def decline_offer(callback):
-    if not is_user_allowed(callback.from_user.id):
-        await callback.answer("⚠️ У вас нет доступа.", show_alert=True)
-        return
+    # ПРОВЕРКА ДОСТУПА УБРАНА. Отклонять может любой.
     lang = callback.data.split(":")[1]
     msg = ("Вы отклонили." if lang == "ru" else ("Declined." if lang == "en" else "已拒绝。"))
     await callback.answer(msg, show_alert=True)
+
 
 # ================= АВТОПОДХВАТ КАНАЛОВ =================
 @dp.my_chat_member()
@@ -1217,6 +1335,7 @@ async def on_my_chat_member(update: types.ChatMemberUpdated):
             await bot.send_message(MAIN_ADMIN_ID, f"🤖 <b>Меня добавили админом!</b>\n\n📢 Канал: <b>{chat.title}</b>\n🆔 <code>{chat.id}</code>\n🔗 @{chat.username or '—'}\n\nЧто сделать?", reply_markup=kb)
         except Exception as e: logging.error(f"notify main admin: {e}")
 
+
 @dp.callback_query(F.data.startswith("kn_src:"))
 async def kn_src(cb):
     if get_user_role(cb.from_user.id) != "admin": await cb.answer(); return
@@ -1226,6 +1345,7 @@ async def kn_src(cb):
         if m.status != "administrator": await cb.answer("Бот не админ!", show_alert=True); return
     except Exception as e: await cb.answer(f"Ошибка: {e}", show_alert=True); return
     add_source_channel(chat.id, chat.title, cb.from_user.id); await cb.message.edit_text(f"✅ <b>{chat.title}</b> — источник доступа."); await cb.answer()
+
 
 @dp.callback_query(F.data.startswith("kn_sub:"))
 async def kn_sub(cb):
@@ -1239,8 +1359,10 @@ async def kn_sub(cb):
     if chat.username: set_setting("sub_url", f"https://t.me/{chat.username}")
     await cb.message.edit_text(f"✅ <b>{chat.title}</b> — канал подписки."); await cb.answer()
 
+
 @dp.callback_query(F.data == "kn_ignore")
 async def kn_ignore(cb): await cb.message.edit_text("❌ Проигнорировано."); await cb.answer()
+
 
 # ================= АВТО-ДОСТУП ПРИ ВСТУПЛЕНИИ =================
 @dp.chat_member()
@@ -1257,12 +1379,14 @@ async def on_chat_member(update: types.ChatMemberUpdated):
     upsert_user(uid, status="approved", username=user.username, first_name=user.full_name)
     await notify_admins_channel_access(user, update.chat.title or chat_id, source="channel_member")
 
+
 # ================= RUN =================
 async def main():
     Thread(target=run_flask, daemon=True).start()
     asyncio.create_task(keep_alive())
     print("Бот запущен.")
     await dp.start_polling(bot, allowed_updates=["business_connection", "business_message", "callback_query", "message", "my_chat_member", "chat_member", "inline_query"])
+
 
 if __name__ == "__main__":
     try: asyncio.run(main())
